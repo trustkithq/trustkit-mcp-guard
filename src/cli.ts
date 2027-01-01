@@ -7,10 +7,11 @@
  */
 
 import { parseArgs } from "node:util";
-import { loadConfig } from "./config/loader.js";
+import { loadConfigWithWarnings } from "./config/loader.js";
 import { AppError } from "./errors/base.js";
 import { createLogger } from "./logger/index.js";
 import { createProxy } from "./proxy/index.js";
+import { VERSION } from "./version.js";
 
 const { values } = parseArgs({
 	options: {
@@ -21,7 +22,7 @@ const { values } = parseArgs({
 });
 
 if (values.version) {
-	process.stderr.write("mcp-guard 0.1.0\n");
+	process.stderr.write(`mcp-guard ${VERSION}\n`);
 	process.exit(0);
 }
 
@@ -41,7 +42,7 @@ Options:
 }
 
 async function main(): Promise<void> {
-	const config = loadConfig(values.config as string);
+	const { config, warnings } = loadConfigWithWarnings(values.config as string);
 	const logger = createLogger({ level: config.logLevel });
 
 	logger.info(
@@ -54,6 +55,9 @@ async function main(): Promise<void> {
 		},
 		"Config loaded",
 	);
+	for (const warning of warnings) {
+		logger.warn({ component: "config" }, warning);
+	}
 
 	const proxy = createProxy(config, logger);
 

@@ -1,5 +1,5 @@
 // Config
-export { loadConfig } from "./config/loader.js";
+export { loadConfig, loadConfigWithWarnings } from "./config/loader.js";
 export { type GuardConfig, guardConfigSchema } from "./config/schema.js";
 export type {
 	ServerConfig,
