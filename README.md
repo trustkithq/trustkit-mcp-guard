@@ -15,6 +15,7 @@
 - [Client Configuration](#client-configuration)
   - [HTTP mode](#http-mode)
   - [Stdio mode](#stdio-mode)
+- [Security notes](#security-notes)
 - [Configuration](#configuration)
 - [License](#license)
 
@@ -27,7 +28,6 @@ MCP Guard is a proxy that sits between AI clients and MCP servers, enforcing sec
 - **Policy engine** — allowlist/denylist rules with glob patterns
 - **Default deny** — block everything not explicitly allowed
 - **Audit logging** — structured JSON events for every decision
-- **Read-only mode** — restrict tools to read operations only
 
 ## Running
 
@@ -51,7 +51,7 @@ mcp-guard --config guard.yaml
 Use the pre-built image from GitHub Container Registry:
 
 ```bash
-docker run --rm -p 31415:31415 \
+docker run --rm -p 127.0.0.1:31415:31415 \
   -v ./guard-config:/etc/mcp-guard:ro \
   -v ./guard-data:/data \
   -v ./my-project:/data/project:ro \
@@ -176,6 +176,12 @@ The AI client spawns the guard as a child process. No port to manage, no Docker 
 ```bash
 codex --mcp-server "npx -y @trustkit/mcp-guard --config guard.yaml"
 ```
+
+## Security notes
+
+- **HTTP mode has no client authentication.** Anyone who can reach the port can call the allowed tools. Set `listen.host: 127.0.0.1`, or publish a container port as `127.0.0.1:31415:31415`, unless something in front of the guard controls access.
+- **`readOnly` in a rule is not enforced.** To give read access, allow the read tools by name and leave `defaultAction: deny`.
+- **Unknown config keys are ignored**, and a rule without `allow` allows the tool. The guard logs a warning for both at startup, so check its log after a config change.
 
 ## Configuration
 

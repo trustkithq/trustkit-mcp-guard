@@ -5,6 +5,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ServerConfig } from "../config/schema.js";
 import { NetworkError, toError } from "../errors/base.js";
 import type { Logger } from "../logger/index.js";
+import { VERSION } from "../version.js";
 
 export interface UpstreamConnection {
 	/** Server name from config. */
@@ -27,7 +28,7 @@ function createClientAndTransport(config: ServerConfig): {
 	client: Client;
 	transport: StdioClientTransport | StreamableHTTPClientTransport;
 } {
-	const client = new Client({ name: `mcp-guard->${config.name}`, version: "0.1.0" });
+	const client = new Client({ name: `mcp-guard->${config.name}`, version: VERSION });
 
 	if (config.transport === "stdio") {
 		const transport = new StdioClientTransport({

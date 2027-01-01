@@ -19,6 +19,7 @@ import { NetworkError, toError } from "../errors/base.js";
 import type { Logger } from "../logger/index.js";
 import { type Persistence, initPersistence } from "../persistence/index.js";
 import { PolicyEngine } from "../policy/engine.js";
+import { VERSION } from "../version.js";
 import { ToolRouter } from "./router.js";
 import { findTransform, transformResult } from "./transform.js";
 import {
@@ -56,6 +57,18 @@ interface SseSession {
 const LEGACY_SSE_PATH = "/sse-legacy";
 /** Path for legacy SSE client→server messages (POST). Per old MCP spec. */
 const LEGACY_MESSAGES_PATH = "/messages";
+
+/**
+ * Parses a request target. Only the path and query are used, so the base is
+ * fixed: the client controls the Host header, and a malformed one must not throw.
+ */
+function parseRequestUrl(target: string | undefined): URL | null {
+	try {
+		return new URL(target ?? "/", "http://localhost");
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Creates the MCP Guard proxy.
@@ -138,7 +151,7 @@ export function createProxy(config: GuardConfig, logger: Logger): McpGuardProxy 
 
 	/** Creates an MCP Server with tools/list and tools/call handlers wired to shared state. */
 	function createMcpServer(): Server {
-		const s = new Server({ name: "mcp-guard", version: "0.1.0" }, { capabilities: { tools: {} } });
+		const s = new Server({ name: "mcp-guard", version: VERSION }, { capabilities: { tools: {} } });
 
 		s.setRequestHandler(ListToolsRequestSchema, async () => {
 			const tools = router.allTools();
@@ -384,9 +397,15 @@ export function createProxy(config: GuardConfig, logger: Logger): McpGuardProxy 
 	function setupHttpServer(): void {
 		httpServer = createServer(async (req, res) => {
 			const method = req.method ?? "UNKNOWN";
-			const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
+			const url = parseRequestUrl(req.url);
 			const startTime = performance.now();
 			const sessionId = req.headers["mcp-session-id"] as string | undefined;
+
+			if (!url) {
+				log.debug({ method }, "HTTP 400 — malformed request target");
+				res.writeHead(400, { "Content-Type": "text/plain" }).end("Bad Request");
+				return;
+			}
 
 			log.debug({ method, path: url.pathname, sessionId }, "HTTP request received");
 

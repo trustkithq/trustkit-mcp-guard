@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../config/loader.js";
+import { loadConfig, loadConfigWithWarnings } from "../config/loader.js";
 import { ValidationError } from "../errors/base.js";
 
 function writeTempConfig(content: string): string {
@@ -90,5 +90,42 @@ describe("loadConfig", () => {
 			expect(error).toBeInstanceOf(ValidationError);
 			expect((error as ValidationError).cause).toBeDefined();
 		}
+	});
+});
+
+describe("loadConfigWithWarnings", () => {
+	const load = (yaml: string) => loadConfigWithWarnings(writeTempConfig(yaml));
+
+	it("stays silent for a clean config", () => {
+		expect(load(validYaml).warnings).toEqual([]);
+	});
+
+	it("reports a misspelled rule key and keeps loading the config", () => {
+		const { config, warnings } = load(validYaml.replace("allow: true", "alow: false"));
+		expect(config.policy.rules[0].allow).toBe(true);
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0]).toContain('"policy.rules.0.alow"');
+		expect(warnings[0]).toContain("allows the tool");
+	});
+
+	it("does not report environment variable names", () => {
+		const yaml = validYaml.replace("command: npx", "command: npx\n    env: {ANY_NAME: x}");
+		expect(load(yaml).warnings).toEqual([]);
+	});
+
+	it("reports readOnly on an allowing rule", () => {
+		const { warnings } = load(`${validYaml}      readOnly: true\n`);
+		expect(warnings).toEqual([expect.stringContaining('"readOnly" is not enforced')]);
+	});
+
+	it.each([
+		["127.0.0.1", 0],
+		["localhost", 0],
+		["::1", 0],
+		["0.0.0.0", 1],
+		["10.0.0.5", 1],
+	])("host %s gives %i warnings", (host, count) => {
+		const { warnings } = load(`${validYaml}listen: {transport: http, host: "${host}"}\n`);
+		expect(warnings).toHaveLength(count);
 	});
 });
